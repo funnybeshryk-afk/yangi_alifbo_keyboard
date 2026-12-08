@@ -19,6 +19,8 @@ APOS = "'‘’ʻʼ`´"
 
 
 def main() -> int:
+    # вывод в UTF-8 даже при перенаправлении в файл на Windows (иначе cp1251 не печатает ç, ş, ğ)
+    sys.stdout.reconfigure(encoding="utf-8")
     path = sys.argv[1]
     marker = sys.argv[2] if len(sys.argv) > 2 else None
     text = open(path, encoding="utf-8").read()

@@ -16,6 +16,7 @@ def sections(text: str):
 
 
 def main() -> int:
+    sys.stdout.reconfigure(encoding="utf-8")
     bad = 0
     for path in sorted(glob.glob("store/listing/*.md")):
         secs = sections(open(path, encoding="utf-8").read())
