@@ -1,0 +1,478 @@
+package uz.keyboard
+
+import android.annotation.SuppressLint
+import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.StateListDrawable
+import android.inputmethodservice.InputMethodService
+import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
+import android.text.InputType
+import android.view.Gravity
+import android.view.HapticFeedbackConstants
+import android.view.KeyEvent
+import android.view.MotionEvent
+import android.view.View
+import android.view.ViewGroup.LayoutParams.MATCH_PARENT
+import android.view.WindowInsets
+import android.graphics.Paint
+import android.widget.ScrollView
+import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputMethodManager
+import android.widget.FrameLayout
+import android.widget.LinearLayout
+import android.widget.TextView
+import java.util.Locale
+
+class UzKeyboardService : InputMethodService() {
+
+    // Что сейчас на экране; язык букв (letters) хранится отдельно, чтобы ABC возвращал на него
+    private enum class Mode { LETTERS, SYM1, SYM2, EMOJI }
+
+    private var letters = LayoutId.UZ
+    private var mode = Mode.LETTERS
+    private val shiftState = ShiftState()
+    private val shift get() = shiftState.mode
+
+    private lateinit var root: LinearLayout
+    private val handler = Handler(Looper.getMainLooper())
+    private var navInset = 0
+    private var emojiTab = 1 // 0 = недавние, 1.. = Emoji.CATEGORIES[tab - 1]
+    private val glyphPaint = Paint()
+    private val emojiCache = HashMap<Int, List<String>>()
+    private val prefs by lazy { getSharedPreferences("uz_keyboard", MODE_PRIVATE) }
+
+    // ---------------------------------------------------------------- lifecycle
+
+    override fun onCreateInputView(): View {
+        root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(getColor(R.color.kb_bg))
+            setOnApplyWindowInsetsListener { _, insets ->
+                navInset = navBarInset(insets)
+                applyRootPadding()
+                insets
+            }
+        }
+        navInset = navBarInset(null)
+        applyRootPadding()
+        render()
+        return root
+    }
+
+    // Снизу оставляем место под навбар / системную иконку переключателя IME (Honor, часть Xiaomi).
+    private fun applyRootPadding() {
+        root.setPadding(dp(3), dp(4), dp(3), maxOf(dp(16), navInset))
+    }
+
+    // Для API < 30 нет публичного API, который даёт высоту навбара внутри окна IME; на Honor/Xiaomi это нужно.
+    @Suppress("DiscouragedApi", "InternalInsetResource")
+    private fun navBarInset(insets: WindowInsets?): Int =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && insets != null) {
+            insets.getInsets(WindowInsets.Type.systemBars()).bottom
+        } else {
+            // API < 30 (или инсетов ещё нет): высота навбара из ресурсов
+            val id = resources.getIdentifier("navigation_bar_height", "dimen", "android")
+            if (id > 0) resources.getDimensionPixelSize(id) else 0
+        }
+
+    override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
+        super.onStartInputView(info, restarting)
+        val cls = (info?.inputType ?: 0) and InputType.TYPE_MASK_CLASS
+        mode = if (cls == InputType.TYPE_CLASS_NUMBER || cls == InputType.TYPE_CLASS_PHONE) Mode.SYM1 else Mode.LETTERS
+        shiftState.applyAutoCaps(wantAutoCaps())
+        if (::root.isInitialized) render()
+    }
+
+    override fun onFinishInputView(finishingInput: Boolean) {
+        handler.removeCallbacksAndMessages(null)
+        super.onFinishInputView(finishingInput)
+    }
+
+    // ---------------------------------------------------------------- rendering
+
+    private fun render() {
+        root.removeAllViews()
+        if (mode == Mode.EMOJI) {
+            renderEmoji()
+            return
+        }
+        val layout = when (mode) {
+            Mode.SYM1 -> LayoutId.SYM1
+            Mode.SYM2 -> LayoutId.SYM2
+            else -> letters
+        }
+        val rows = Layouts.rows(layout)
+        for ((i, row) in rows.withIndex()) {
+            val rowView = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                layoutParams = LinearLayout.LayoutParams(MATCH_PARENT, dp(ROW_HEIGHT))
+                // Нижний ряд отодвигаем от краёв экрана, чтобы крайние кнопки были вне зоны наложения иконки IME
+                if (i == rows.lastIndex) setPadding(dp(9), 0, dp(9), 0)
+            }
+            for (key in row) rowView.addView(makeKey(key))
+            root.addView(rowView)
+        }
+    }
+
+    // ---------------------------------------------------------------- emoji panel
+
+    private fun renderEmoji() {
+        // вкладки категорий
+        val tabs = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = LinearLayout.LayoutParams(MATCH_PARENT, dp(46))
+        }
+        val icons = listOf(Emoji.RECENT_ICON) + Emoji.CATEGORIES.map { it.icon }
+        val activeBg = (getColor(R.color.kb_accent) and 0x00FFFFFF) or 0x55000000
+        for ((i, icon) in icons.withIndex()) {
+            tabs.addView(TextView(this).apply {
+                text = icon
+                textSize = 20f
+                gravity = Gravity.CENTER
+                layoutParams = LinearLayout.LayoutParams(0, MATCH_PARENT, 1f).apply { setMargins(dp(1), dp(2), dp(1), dp(2)) }
+                background = GradientDrawable().apply {
+                    cornerRadius = dp(8).toFloat()
+                    setColor(if (i == emojiTab) activeBg else Color.TRANSPARENT)
+                }
+                setOnClickListener {
+                    performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                    emojiTab = i
+                    render()
+                }
+            })
+        }
+        root.addView(tabs)
+
+        // сетка эмодзи
+        val items = emojiItems(emojiTab)
+        val grid = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        if (items.isEmpty()) {
+            grid.addView(TextView(this).apply {
+                text = getString(R.string.emoji_empty)
+                textSize = 14f
+                gravity = Gravity.CENTER
+                setTextColor(getColor(R.color.kb_hint))
+                layoutParams = LinearLayout.LayoutParams(MATCH_PARENT, dp(EMOJI_GRID_HEIGHT))
+            })
+        }
+        for (chunk in items.chunked(EMOJI_COLUMNS)) {
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                layoutParams = LinearLayout.LayoutParams(MATCH_PARENT, dp(48))
+            }
+            for (e in chunk) row.addView(emojiCell(e))
+            // добиваем последнюю строку пустышками, чтобы ячейки не растягивались
+            repeat(EMOJI_COLUMNS - chunk.size) {
+                row.addView(View(this), LinearLayout.LayoutParams(0, MATCH_PARENT, 1f))
+            }
+            grid.addView(row)
+        }
+        root.addView(ScrollView(this).apply {
+            layoutParams = LinearLayout.LayoutParams(MATCH_PARENT, dp(EMOJI_GRID_HEIGHT))
+            isVerticalScrollBarEnabled = false
+            addView(grid)
+        })
+
+        // нижний ряд: ABC, пробел, ⌫
+        val bottom = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = LinearLayout.LayoutParams(MATCH_PARENT, dp(ROW_HEIGHT))
+            setPadding(dp(9), 0, dp(9), 0)
+        }
+        for (k in listOf(Key("ABC", KeyType.ABC, 1.5f), Key(" ", KeyType.SPACE, 5f), Key("⌫", KeyType.DEL, 1.5f))) {
+            bottom.addView(makeKey(k))
+        }
+        root.addView(bottom)
+    }
+
+    private fun emojiCell(e: String) = TextView(this).apply {
+        text = e
+        textSize = 24f
+        gravity = Gravity.CENTER
+        layoutParams = LinearLayout.LayoutParams(0, MATCH_PARENT, 1f)
+        background = StateListDrawable().apply {
+            addState(intArrayOf(android.R.attr.state_pressed), GradientDrawable().apply {
+                cornerRadius = dp(8).toFloat()
+                setColor(getColor(R.color.kb_key_pressed))
+            })
+        }
+        setOnClickListener {
+            performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+            commit(e)
+            addRecent(e)
+        }
+    }
+
+    private fun emojiItems(tab: Int): List<String> {
+        if (tab == 0) return recentEmoji()
+        return emojiCache.getOrPut(tab) {
+            val all = Emoji.CATEGORIES[tab - 1].items
+            // старые Android не знают новых эмодзи: прячем те, для которых нет глифа (иначе «квадратики»)
+            all.filter { glyphPaint.hasGlyph(it) }.ifEmpty { all }
+        }
+    }
+
+    private fun recentEmoji(): List<String> =
+        prefs.getString(PREF_RECENT, null)?.split('|')?.filter { it.isNotEmpty() } ?: emptyList()
+
+    private fun addRecent(e: String) {
+        val list = (listOf(e) + recentEmoji().filter { it != e }).take(Emoji.RECENT_MAX)
+        prefs.edit().putString(PREF_RECENT, list.joinToString("|")).apply()
+    }
+
+    private fun renderLater() = handler.post { render() }
+
+    private fun isFunc(t: KeyType) = t != KeyType.CHAR && t != KeyType.SPACE
+
+    // Shift действует только на буквах: в слоях символов «π» не должна превращаться в «Π»
+    private fun charText(key: Key): String =
+        if (shift != Shift.OFF && mode == Mode.LETTERS) key.label.uppercase(Locale.ROOT) else key.label
+
+    private fun displayLabel(key: Key): CharSequence = when (key.type) {
+        KeyType.CHAR -> charText(key)
+        KeyType.SHIFT -> when (shift) {
+            Shift.OFF -> "⇧"
+            Shift.ONCE -> "⬆"
+            Shift.LOCK -> "⇪"
+        }
+        KeyType.SPACE -> if (mode == Mode.LETTERS) Layouts.shortTitle(letters) else ""
+        else -> key.label
+    }
+
+    private fun makeKey(key: Key): View {
+        val lp = LinearLayout.LayoutParams(0, MATCH_PARENT, key.weight)
+        if (key.type == KeyType.SPACER) return View(this).apply { layoutParams = lp }
+
+        lp.setMargins(dp(2), dp(3), dp(2), dp(3))
+        val func = isFunc(key.type)
+        val shiftActive = key.type == KeyType.SHIFT && shift != Shift.OFF
+        val textColor = if (shiftActive) Color.WHITE else getColor(R.color.kb_text)
+
+        val container = FrameLayout(this).apply {
+            layoutParams = lp
+            background = keyBackground(func, shiftActive)
+        }
+
+        container.addView(
+            TextView(this).apply {
+                text = displayLabel(key)
+                gravity = Gravity.CENTER
+                setTextColor(textColor)
+                if (key.type == KeyType.SPACE) {
+                    maxLines = 1
+                    setTextColor(getColor(R.color.kb_hint))
+                }
+                textSize = when (key.type) {
+                    KeyType.CHAR, KeyType.SHIFT, KeyType.DEL, KeyType.EMOJI -> 25f
+                    KeyType.SPACE -> 14f
+                    else -> 15f
+                }
+                layoutParams = FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT)
+            }
+        )
+
+        key.hint?.let { h ->
+            container.addView(
+                TextView(this).apply {
+                    text = h
+                    textSize = 10f
+                    setTextColor(getColor(R.color.kb_hint))
+                    layoutParams = FrameLayout.LayoutParams(
+                        FrameLayout.LayoutParams.WRAP_CONTENT,
+                        FrameLayout.LayoutParams.WRAP_CONTENT,
+                        Gravity.TOP or Gravity.END,
+                    ).apply { setMargins(0, dp(2), dp(5), 0) }
+                }
+            )
+        }
+
+        attachTouch(container, key)
+        return container
+    }
+
+    private fun keyBackground(func: Boolean, accent: Boolean): StateListDrawable {
+        fun shape(color: Int) = GradientDrawable().apply {
+            cornerRadius = dp(6).toFloat()
+            setColor(color)
+        }
+        val normal = when {
+            accent -> getColor(R.color.kb_accent)
+            func -> getColor(R.color.kb_func)
+            else -> getColor(R.color.kb_key)
+        }
+        val pressed = if (func) getColor(R.color.kb_func_pressed) else getColor(R.color.kb_key_pressed)
+        return StateListDrawable().apply {
+            addState(intArrayOf(android.R.attr.state_pressed), shape(pressed))
+            addState(intArrayOf(), shape(normal))
+        }
+    }
+
+    // ---------------------------------------------------------------- touch
+
+    // Клик на клавише обрабатываем сами (повтор, долгое нажатие, свайп), performClick не нужен
+    @SuppressLint("ClickableViewAccessibility")
+    private fun attachTouch(v: View, key: Key) {
+        var longFired = false
+        var downX = 0f
+        var swiped = false
+        val swipeThreshold = dp(40)
+        val canSwipe = key.type == KeyType.SPACE && mode == Mode.LETTERS
+
+        val longPress = Runnable {
+            longFired = true
+            if (key.type == KeyType.LANG) showImePicker() else key.hint?.let { commit(it) }
+        }
+        val repeatDelete = object : Runnable {
+            override fun run() {
+                deleteBack()
+                handler.postDelayed(this, 55)
+            }
+        }
+
+        v.setOnTouchListener { view, e ->
+            when (e.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    view.isPressed = true
+                    view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                    longFired = false
+                    swiped = false
+                    downX = e.x
+                    when {
+                        key.type == KeyType.DEL -> {
+                            deleteBack()
+                            handler.postDelayed(repeatDelete, 400)
+                        }
+                        key.type == KeyType.LANG -> handler.postDelayed(longPress, 500)
+                        key.hint != null -> handler.postDelayed(longPress, 380)
+                    }
+                }
+                MotionEvent.ACTION_MOVE -> if (canSwipe && !swiped) {
+                    val dx = e.x - downX
+                    if (kotlin.math.abs(dx) >= swipeThreshold) {
+                        swiped = true
+                        view.isPressed = false
+                        letters = if (dx > 0) Layouts.next(letters) else Layouts.prev(letters)
+                        view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                        renderLater()
+                    }
+                }
+                MotionEvent.ACTION_UP -> {
+                    view.isPressed = false
+                    handler.removeCallbacks(longPress)
+                    handler.removeCallbacks(repeatDelete)
+                    if (key.type != KeyType.DEL && !longFired && !swiped) onKey(key)
+                }
+                MotionEvent.ACTION_CANCEL -> {
+                    view.isPressed = false
+                    handler.removeCallbacks(longPress)
+                    handler.removeCallbacks(repeatDelete)
+                }
+            }
+            true
+        }
+    }
+
+    // ---------------------------------------------------------------- key logic
+
+    private fun onKey(key: Key) {
+        when (key.type) {
+            KeyType.CHAR -> {
+                commit(charText(key))
+                if (mode == Mode.LETTERS && shiftState.onLetterTyped()) renderLater()
+            }
+            KeyType.SHIFT -> {
+                shiftState.onShiftTap(SystemClock.uptimeMillis())
+                renderLater()
+            }
+            KeyType.SPACE -> {
+                commit(" ")
+                refreshAutoCaps()
+            }
+            KeyType.ENTER -> {
+                handleEnter()
+                refreshAutoCaps()
+            }
+            KeyType.LANG -> {
+                letters = Layouts.next(letters)
+                renderLater()
+            }
+            KeyType.SYMBOLS -> {
+                mode = Mode.SYM1
+                renderLater()
+            }
+            KeyType.SYM_PAGE -> {
+                mode = if (mode == Mode.SYM1) Mode.SYM2 else Mode.SYM1
+                renderLater()
+            }
+            KeyType.ABC -> {
+                mode = Mode.LETTERS
+                renderLater()
+            }
+            KeyType.EMOJI -> {
+                mode = Mode.EMOJI
+                // нет недавних — стартуем с вкладки 😀
+                emojiTab = if (recentEmoji().isEmpty()) 1 else 0
+                renderLater()
+            }
+            KeyType.DEL, KeyType.SPACER -> Unit
+        }
+    }
+
+    private fun showImePicker() {
+        val imm = getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager
+        try {
+            imm.showInputMethodPicker()
+        } catch (_: RuntimeException) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) switchToNextInputMethod(false)
+        }
+    }
+
+    private fun commit(text: String) {
+        currentInputConnection?.commitText(text, 1)
+    }
+
+    private fun deleteBack() {
+        sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL)
+    }
+
+    private fun handleEnter() {
+        val ei = currentInputEditorInfo
+        val action = (ei?.imeOptions ?: 0) and EditorInfo.IME_MASK_ACTION
+        val noAction = ei == null ||
+            (ei.imeOptions and EditorInfo.IME_FLAG_NO_ENTER_ACTION) != 0 ||
+            action == EditorInfo.IME_ACTION_NONE ||
+            action == EditorInfo.IME_ACTION_UNSPECIFIED
+        if (noAction) {
+            sendDownUpKeyEvents(KeyEvent.KEYCODE_ENTER)
+        } else {
+            currentInputConnection?.performEditorAction(action)
+        }
+    }
+
+    // ---------------------------------------------------------------- auto caps
+
+    private fun wantAutoCaps(): Boolean {
+        val ei = currentInputEditorInfo ?: return false
+        val caps = currentInputConnection?.getCursorCapsMode(ei.inputType) ?: 0
+        return caps != 0
+    }
+
+    private fun refreshAutoCaps() {
+        if (mode != Mode.LETTERS) return
+        if (shiftState.applyAutoCaps(wantAutoCaps())) renderLater()
+    }
+
+    // ---------------------------------------------------------------- utils
+
+    private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
+
+    private companion object {
+        const val ROW_HEIGHT = 60 // dp
+        const val EMOJI_GRID_HEIGHT = 192 // dp
+        const val EMOJI_COLUMNS = 8
+        const val PREF_RECENT = "recent_emoji"
+    }
+}
