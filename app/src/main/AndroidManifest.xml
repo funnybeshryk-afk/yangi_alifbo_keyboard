@@ -30,6 +30,46 @@
             android:name=".FeedbackActivity"
             android:exported="false" />
 
+        <!-- Конвертер текста в системном меню выделения (ACTION_PROCESS_TEXT), без интерфейса -->
+        <activity
+            android:name=".OldToNewActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:label="@string/process_old_to_new"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar">
+            <intent-filter>
+                <action android:name="android.intent.action.PROCESS_TEXT" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+        </activity>
+
+        <activity
+            android:name=".CyrillicToNewActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:label="@string/process_cyr_to_new"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar">
+            <intent-filter>
+                <action android:name="android.intent.action.PROCESS_TEXT" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+        </activity>
+
+        <activity
+            android:name=".NewToOldActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:label="@string/process_new_to_old"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar">
+            <intent-filter>
+                <action android:name="android.intent.action.PROCESS_TEXT" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+        </activity>
+
         <service
             android:name=".UzKeyboardService"
             android:exported="true"
