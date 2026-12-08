@@ -42,7 +42,11 @@ class UzKeyboardService : InputMethodService() {
     private var emojiTab = 1 // 0 = недавние, 1.. = Emoji.CATEGORIES[tab - 1]
     private val glyphPaint = Paint()
     private val emojiCache = HashMap<Int, List<String>>()
-    private val prefs by lazy { getSharedPreferences("uz_keyboard", MODE_PRIVATE) }
+    private val prefs by lazy { Prefs.of(this) }
+
+    private fun haptic(v: View, constant: Int) {
+        if (Prefs.haptic(this)) v.performHapticFeedback(constant)
+    }
 
     // ---------------------------------------------------------------- lifecycle
 
@@ -138,7 +142,7 @@ class UzKeyboardService : InputMethodService() {
                     setColor(if (i == emojiTab) activeBg else Color.TRANSPARENT)
                 }
                 setOnClickListener {
-                    performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                    haptic(this, HapticFeedbackConstants.KEYBOARD_TAP)
                     emojiTab = i
                     render()
                 }
@@ -200,7 +204,7 @@ class UzKeyboardService : InputMethodService() {
             })
         }
         setOnClickListener {
-            performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+            haptic(this, HapticFeedbackConstants.KEYBOARD_TAP)
             commit(e)
             addRecent(e)
         }
@@ -336,7 +340,7 @@ class UzKeyboardService : InputMethodService() {
             when (e.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
                     view.isPressed = true
-                    view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                    haptic(view, HapticFeedbackConstants.KEYBOARD_TAP)
                     longFired = false
                     swiped = false
                     downX = e.x
@@ -355,7 +359,7 @@ class UzKeyboardService : InputMethodService() {
                         swiped = true
                         view.isPressed = false
                         letters = if (dx > 0) Layouts.next(letters) else Layouts.prev(letters)
-                        view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                        haptic(view, HapticFeedbackConstants.CLOCK_TICK)
                         renderLater()
                     }
                 }

@@ -105,6 +105,12 @@ class MainActivity : Activity() {
         col.addView(field, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
         col.addView(label(getString(R.string.test_caption), 14f, muted).apply { setPadding(dp(4), dp(8), 0, 0) })
 
+        col.addView(label(getString(R.string.settings_link), 15f, getColor(R.color.kb_accent), bold = true).apply {
+            gravity = Gravity.CENTER
+            setPadding(dp(4), dp(24), dp(4), dp(8))
+            setOnClickListener { startActivity(Intent(this@MainActivity, SettingsActivity::class.java)) }
+        })
+
         // Ссылка на «Обратную связь» видна, только если владелец задал FEEDBACK_URL в gradle.properties
         if (FeedbackLink.isValid(getString(R.string.feedback_url))) {
             col.addView(label(getString(R.string.feedback_link), 15f, getColor(R.color.kb_accent), bold = true).apply {
