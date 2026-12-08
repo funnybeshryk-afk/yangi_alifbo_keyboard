@@ -6,7 +6,6 @@ import android.content.Intent
 import android.graphics.Outline
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
-import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -16,7 +15,6 @@ import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.view.ViewOutlineProvider
-import android.view.WindowInsets
 import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
 import android.widget.ImageView
@@ -107,17 +105,19 @@ class MainActivity : Activity() {
         col.addView(field, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
         col.addView(label(getString(R.string.test_caption), 14f, muted).apply { setPadding(dp(4), dp(8), 0, 0) })
 
+        // Ссылка на «Обратную связь» видна, только если владелец задал FEEDBACK_URL в gradle.properties
+        if (FeedbackLink.isValid(getString(R.string.feedback_url))) {
+            col.addView(label(getString(R.string.feedback_link), 15f, getColor(R.color.kb_accent), bold = true).apply {
+                gravity = Gravity.CENTER
+                setPadding(dp(4), dp(24), dp(4), dp(8))
+                setOnClickListener { startActivity(Intent(this@MainActivity, FeedbackActivity::class.java)) }
+            })
+        }
+
         setContentView(ScrollView(this).apply {
             isFillViewport = true
             addView(col)
-            // targetSdk 35+: edge-to-edge принудительно, отодвигаем контент от status/nav bar и IME
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                setOnApplyWindowInsetsListener { v, insets ->
-                    val bars = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.ime())
-                    v.setPadding(bars.left, bars.top, bars.right, bars.bottom)
-                    WindowInsets.CONSUMED
-                }
-            }
+            applySystemBarsPadding()
         })
     }
 

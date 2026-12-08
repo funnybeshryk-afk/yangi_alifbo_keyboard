@@ -19,6 +19,15 @@
     <string name="test_hint">Тестовое поле: тыкай сюда</string>
     <string name="test_caption">Попробуй: Ö Ğ Ş Ç ʼ</string>
 
+    <!-- Обратная связь (feedback_url подставляется из FEEDBACK_URL в gradle.properties) -->
+    <string name="feedback_link">Обратная связь</string>
+    <string name="feedback_title">Обратная связь</string>
+    <string name="feedback_body">Нашли ошибку или есть идея? Расскажите нам: кнопка ниже откроет форму в браузере.</string>
+    <string name="feedback_privacy">Приложение само ничего не отправляет и не собирает. Форма открывается во внешнем приложении, данные вы вводите там по своему желанию.</string>
+    <string name="feedback_button">Открыть форму</string>
+    <string name="feedback_unavailable">Не удалось открыть ссылку</string>
+    <string name="feedback_version" translatable="false">v%1$s</string>
+
     <!-- Смайлики -->
     <string name="emoji_empty">Пока пусто</string>
 </resources>

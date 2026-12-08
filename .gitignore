@@ -10,6 +10,9 @@
 .externalNativeBuild/
 .cxx/
 
+# Скачанные утилиты (bundletool и т. п.)
+tools/.cache/
+
 # Подпись релизов: НИКОГДА не коммитить
 keystore.properties
 *.jks

@@ -11,6 +11,10 @@ val keystoreProps = Properties().apply {
     if (f.exists()) f.inputStream().use { load(it) }
 }
 
+// Ссылка обратной связи из gradle.properties; пусто = экран «Обратная связь» скрыт. Экранируем для XML.
+val feedbackUrl = ((project.findProperty("FEEDBACK_URL") as String?) ?: "").trim()
+    .replace("&", "&amp;").replace("'", "\\'").replace("\"", "\\\"")
+
 android {
     namespace = "uz.keyboard"
     compileSdk = 36
@@ -22,6 +26,7 @@ android {
         targetSdk = 36
         versionCode = (project.property("APP_VERSION_CODE") as String).toInt()
         versionName = project.property("APP_VERSION_NAME") as String
+        resValue("string", "feedback_url", feedbackUrl)
     }
 
     signingConfigs {
