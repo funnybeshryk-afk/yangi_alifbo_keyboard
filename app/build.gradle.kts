@@ -16,8 +16,8 @@ android {
     compileSdk = 36
 
     defaultConfig {
-        // TODO(этап 0): финальный applicationId выбирает владелец, после публикации не меняется.
-        applicationId = "uz.keyboard.newlatin"
+        // Финальный, после публикации в Google Play не меняется. namespace (uz.keyboard) от него не зависит.
+        applicationId = "uz.yangialifbo.keyboard"
         minSdk = 24
         targetSdk = 36
         versionCode = (project.property("APP_VERSION_CODE") as String).toInt()
