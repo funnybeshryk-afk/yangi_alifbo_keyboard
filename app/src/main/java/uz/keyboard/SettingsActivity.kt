@@ -31,6 +31,7 @@ class SettingsActivity : Activity() {
             setPadding(0, 0, 0, dp(16))
         })
 
+        addSwitch(col, fg, muted, Prefs.KEY_AUTO_CONVERT, true, R.string.set_auto_convert, R.string.set_auto_convert_desc)
         addSwitch(col, fg, muted, Prefs.KEY_HAPTIC, true, R.string.set_haptic, R.string.set_haptic_desc)
 
         setContentView(ScrollView(this).apply {

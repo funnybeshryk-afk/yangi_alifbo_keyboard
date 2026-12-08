@@ -22,6 +22,8 @@
     <!-- Настройки -->
     <string name="settings_title">Настройки</string>
     <string name="settings_link">Настройки клавиатуры</string>
+    <string name="set_auto_convert">Автозамена на новую латиницу</string>
+    <string name="set_auto_convert_desc">В узбекской раскладке sh, ch, o’, g’ превращаются в Ş, Ç, Ö, Ğ. Backspace сразу после замены возвращает набранное.</string>
     <string name="set_haptic">Вибрация</string>
     <string name="set_haptic_desc">Короткий отклик при нажатии клавиш.</string>
 

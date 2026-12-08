@@ -1,0 +1,87 @@
+package uz.keyboard
+
+/** Пары «старая латиница → новая» для тестов. Только слова, где результат однозначен. */
+object OldNewWords {
+
+    /** Слова без апострофа-tutuq: подходят и для автоконвертации при наборе, и для конвертера текста. */
+    val PAIRS: List<Pair<String, String>> = listOf(
+        "toshkent" to "toşkent",
+        "shahar" to "şahar",
+        "chiroyli" to "çiroyli",
+        "o'zbek" to "özbek",
+        "g'oya" to "ğoya",
+        "to'g'ri" to "töğri",
+        "bo'lim" to "bölim",
+        "ko'k" to "kök",
+        "qo'l" to "qöl",
+        "o'qituvchi" to "öqituvçi",
+        "yaxshi" to "yaxşi",
+        "kech" to "keç",
+        "choy" to "çoy",
+        "chiqish" to "çiqiş",
+        "ish" to "iş",
+        "ishlash" to "işlaş",
+        "shoir" to "şoir",
+        "og'iz" to "oğiz",
+        "tog'" to "toğ",
+        "bog'" to "boğ",
+        "tong" to "tong",
+        "ong" to "ong",
+        "ko'cha" to "köça",
+        "ko'p" to "köp",
+        "o'rik" to "örik",
+        "g'alaba" to "ğalaba",
+        "g'azal" to "ğazal",
+        "chorshanba" to "çorşanba",
+        "shanba" to "şanba",
+        "kitob" to "kitob",
+        "ko'ngil" to "köngil",
+        "chegara" to "çegara",
+        "chiqarish" to "çiqariş",
+        "shuning" to "şuning",
+        "uchun" to "uçun",
+        "kichik" to "kiçik",
+        "ochiq" to "oçiq",
+        "ochish" to "oçiş",
+        "ishchi" to "işçi",
+        "maktabdosh" to "maktabdoş",
+        "do'st" to "döst",
+        "so'z" to "söz",
+        "bo'sh" to "böş",
+        "qo'shiq" to "qöşiq",
+        "ko'rsatish" to "körsatiş",
+        "o'ylamoq" to "öylamoq",
+        "yo'l" to "yöl",
+        "mo'ljal" to "möljal",
+        "maktab" to "maktab",
+        "qalam" to "qalam",
+        "salom" to "salom",
+        "yo'q" to "yöq",
+        "ko'z" to "köz",
+        "to'rt" to "tört",
+        "bo'ldi" to "böldi",
+        "gul" to "gul",
+        "tog'lar" to "toğlar",
+        "o'g'il" to "öğil",
+        "Toshkent" to "Toşkent",
+        "O'zbekiston" to "Özbekiston",
+        "G'ofur" to "Ğofur",
+        "SHAHAR" to "ŞAHAR",
+        "TO'G'RI" to "TÖĞRI",
+        "Chorsu" to "Çorsu",
+        "Shanba" to "Şanba",
+        "CHIROYLI" to "ÇIROYLI",
+    )
+
+    /** Слова с апострофом-tutuq: в тексте он приводится к ʼ (U+02BC), при наборе остаётся как набран. */
+    val TUTUQ_PAIRS: List<Pair<String, String>> = listOf(
+        "ma'no" to "maʼno",
+        "ta'sir" to "taʼsir",
+        "mas'ul" to "masʼul",
+        "sa'y" to "saʼy",
+        "ma'lumot" to "maʼlumot",
+    )
+
+    /** Все варианты апострофа, которые должны давать одно и то же. */
+    val APOSTROPHES: List<Char> = listOf('\'', '‘', '’', 'ʻ', 'ʼ', '`', '´')
+}

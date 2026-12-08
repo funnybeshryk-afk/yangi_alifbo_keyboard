@@ -382,9 +382,10 @@ class UzKeyboardService : InputMethodService() {
     // ---------------------------------------------------------------- key logic
 
     private fun onKey(key: Key) {
+        lastConversion = null
         when (key.type) {
             KeyType.CHAR -> {
-                commit(charText(key))
+                typeChar(charText(key))
                 if (mode == Mode.LETTERS && shiftState.onLetterTyped()) renderLater()
             }
             KeyType.SHIFT -> {
@@ -435,10 +436,47 @@ class UzKeyboardService : InputMethodService() {
     }
 
     private fun commit(text: String) {
+        lastConversion = null
         currentInputConnection?.commitText(text, 1)
     }
 
+    /** Последняя автозамена (sh→ş и т. п.): Backspace сразу после неё возвращает набранное. */
+    private class Undo(val inserted: String, val original: String)
+
+    private var lastConversion: Undo? = null
+
+    /** Ввод буквы с автоконвертацией старой латиницы (только узбекская раскладка и если включено в настройках). */
+    private fun typeChar(text: String) {
+        val ic = currentInputConnection ?: return
+        if (mode == Mode.LETTERS && letters == LayoutId.UZ && text.length == 1 && Prefs.autoConvert(this)) {
+            val before = ic.getTextBeforeCursor(LOOKBEHIND, 0)
+            val r = if (before != null) UzAutoConvert.onChar(before, text[0]) else null
+            if (r != null) {
+                ic.beginBatchEdit()
+                ic.deleteSurroundingText(r.deleteBefore, 0)
+                ic.commitText(r.insert, 1)
+                ic.endBatchEdit()
+                lastConversion = r.original?.let { Undo(r.insert, it) }
+                return
+            }
+        }
+        commit(text)
+    }
+
     private fun deleteBack() {
+        val undo = lastConversion
+        lastConversion = null
+        if (undo != null) {
+            val ic = currentInputConnection
+            val before = ic?.getTextBeforeCursor(undo.inserted.length, 0)
+            if (ic != null && before != null && before.toString() == undo.inserted) {
+                ic.beginBatchEdit()
+                ic.deleteSurroundingText(undo.inserted.length, 0)
+                ic.commitText(undo.original, 1)
+                ic.endBatchEdit()
+                return
+            }
+        }
         sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL)
     }
 
@@ -478,5 +516,6 @@ class UzKeyboardService : InputMethodService() {
         const val EMOJI_GRID_HEIGHT = 192 // dp
         const val EMOJI_COLUMNS = 8
         const val PREF_RECENT = "recent_emoji"
+        const val LOOKBEHIND = 48 // символов слева от курсора для автоконвертации
     }
 }
