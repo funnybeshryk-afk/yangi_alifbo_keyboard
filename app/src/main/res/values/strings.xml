@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Uzbek Keyboard</string>
+    <string name="ime_name">Uzbek Keyboard (Ö Ğ Ş Ç)</string>
+    <string name="subtype_uz">Oʻzbek (yangi alifbo)</string>
+
+    <!-- Онбординг -->
+    <string name="setup_title">Uzbek Keyboard</string>
+    <string name="setup_subtitle">Клавиатура с новой узбекской латиницей: Ö Ğ Ş Ç ʼ</string>
+    <string name="step_fmt" translatable="false">%1$s %2$s</string>
+    <string name="step_enable">1. Включить клавиатуру</string>
+    <string name="step_pick">2. Выбрать клавиатуру</string>
+    <string name="btn_enable">Включить клавиатуру</string>
+    <string name="btn_pick">Выбрать клавиатуру</string>
+    <string name="btn_ready">Готово! Попробуй ввод</string>
+    <string name="hint_enable">Найди в списке Uzbek Keyboard и включи переключатель. Android покажет предупреждение: нажми ОК. Потом вернись назад.</string>
+    <string name="hint_pick">В списке выбери Uzbek Keyboard.</string>
+    <string name="hint_ready">Всё настроено. Печатай в поле ниже.</string>
+    <string name="test_hint">Тестовое поле: тыкай сюда</string>
+    <string name="test_caption">Попробуй: Ö Ğ Ş Ç ʼ</string>
+
+    <!-- Смайлики -->
+    <string name="emoji_empty">Пока пусто</string>
+</resources>
