@@ -146,6 +146,7 @@ class UzKeyboardService : InputMethodService() {
         super.onStartInputView(info, restarting)
         touchesDown = 0
         renderPending = false
+        suggestionsAllowed = WordAtCursor.suggestionsAllowed(info?.inputType ?: 0)
         // инсеты могли прийти до показа или измениться после него: пересчитываем отступ снизу
         if (::root.isInitialized) root.requestApplyInsets()
         val cls = (info?.inputType ?: 0) and InputType.TYPE_MASK_CLASS
@@ -169,6 +170,7 @@ class UzKeyboardService : InputMethodService() {
         refreshTheme()
         root.setBackgroundColor(color(R.color.kb_bg))
         root.removeAllViews()
+        suggestViews.clear()
         if (mode == Mode.EMOJI) {
             renderEmoji()
             return
@@ -179,6 +181,7 @@ class UzKeyboardService : InputMethodService() {
             else -> letters
         }
         val rows = Layouts.rows(layout, Prefs.numberRow(this) && mode == Mode.LETTERS)
+        if (stripVisible()) root.addView(buildSuggestStrip())
         for ((i, row) in rows.withIndex()) {
             val rowView = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
@@ -189,6 +192,96 @@ class UzKeyboardService : InputMethodService() {
             for (key in row) rowView.addView(makeKey(key))
             root.addView(rowView)
         }
+        updateSuggestions()
+    }
+
+    // ---------------------------------------------------------------- suggestions
+
+    private var suggester: Suggester? = null
+    private var suggesterLoading = false
+    private var suggestionsAllowed = true
+    private val suggestViews = ArrayList<TextView>()
+    private var shownSuggestions: List<String> = emptyList()
+
+    /** Полоса есть только в узбекской раскладке (словарь узбекский), если включена и поле подходит. */
+    private fun stripVisible() =
+        mode == Mode.LETTERS && letters == LayoutId.UZ && suggestionsAllowed && Prefs.suggestions(this)
+
+    /** Словарь читаем один раз в фоне; при ошибке чтения подсказки просто не показываются. */
+    private fun loadSuggester() {
+        if (suggester != null || suggesterLoading) return
+        suggesterLoading = true
+        Thread {
+            val loaded = try {
+                assets.open("words_uz.tsv").bufferedReader().useLines { Suggester.fromTsv(it) }
+            } catch (_: java.io.IOException) {
+                null
+            }
+            if (loaded != null) handler.post {
+                suggester = loaded
+                updateSuggestions()
+            }
+        }.start()
+    }
+
+    private fun buildSuggestStrip(): View {
+        val strip = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = LinearLayout.LayoutParams(MATCH_PARENT, dp(40))
+        }
+        repeat(3) { i ->
+            val tv = TextView(this).apply {
+                gravity = Gravity.CENTER
+                textSize = 17f
+                maxLines = 1
+                ellipsize = TextUtils.TruncateAt.END
+                setTextColor(color(R.color.kb_text))
+                layoutParams = LinearLayout.LayoutParams(0, MATCH_PARENT, 1f)
+                setOnClickListener { acceptSuggestion(i, this) }
+            }
+            suggestViews.add(tv)
+            strip.addView(tv)
+            if (i < 2) strip.addView(View(this).apply {
+                setBackgroundColor(color(R.color.kb_hint))
+                layoutParams = LinearLayout.LayoutParams(dp(1), dp(20)).apply { gravity = Gravity.CENTER_VERTICAL }
+            })
+        }
+        return strip
+    }
+
+    /** Обновляет три ячейки по слову слева от курсора. Перерисовки не требует. */
+    private fun updateSuggestions() {
+        if (suggestViews.isEmpty()) return
+        loadSuggester()
+        val before = currentInputConnection?.getTextBeforeCursor(LOOKBEHIND, 0)
+        val word = if (before == null) "" else WordAtCursor.current(before)
+        val s = suggester
+        shownSuggestions = if (s == null || word.isEmpty()) emptyList() else s.suggest(word)
+        for ((i, tv) in suggestViews.withIndex()) tv.text = shownSuggestions.getOrNull(i) ?: ""
+    }
+
+    /** Заменяет набираемое слово выбранным и ставит пробел. */
+    private fun acceptSuggestion(index: Int, view: View) {
+        val pick = shownSuggestions.getOrNull(index) ?: return
+        val ic = currentInputConnection ?: return
+        val before = ic.getTextBeforeCursor(LOOKBEHIND, 0) ?: return
+        val word = WordAtCursor.current(before)
+        haptic(view, HapticFeedbackConstants.KEYBOARD_TAP)
+        lastConversion = null
+        ic.beginBatchEdit()
+        ic.deleteSurroundingText(word.length, 0)
+        ic.commitText("$pick ", 1)
+        ic.endBatchEdit()
+        refreshAutoCaps()
+        updateSuggestions()
+    }
+
+    /** Курсор переставили или текст изменили снаружи: подсказки должны соответствовать новому слову. */
+    override fun onUpdateSelection(
+        oldSelStart: Int, oldSelEnd: Int, newSelStart: Int, newSelEnd: Int, candidatesStart: Int, candidatesEnd: Int,
+    ) {
+        super.onUpdateSelection(oldSelStart, oldSelEnd, newSelStart, newSelEnd, candidatesStart, candidatesEnd)
+        updateSuggestions()
     }
 
     // ---------------------------------------------------------------- emoji panel
@@ -600,6 +693,7 @@ class UzKeyboardService : InputMethodService() {
             }
             KeyType.DEL, KeyType.SPACER -> Unit
         }
+        updateSuggestions()
     }
 
     private fun showImePicker() {
@@ -640,6 +734,11 @@ class UzKeyboardService : InputMethodService() {
     }
 
     private fun deleteBack() {
+        deleteBackNow()
+        updateSuggestions()
+    }
+
+    private fun deleteBackNow() {
         val undo = lastConversion
         lastConversion = null
         if (undo != null) {
