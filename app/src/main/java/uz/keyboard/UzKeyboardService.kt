@@ -131,7 +131,11 @@ class UzKeyboardService : InputMethodService() {
     @Suppress("DiscouragedApi", "InternalInsetResource")
     private fun navBarInset(insets: WindowInsets?): Int =
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && insets != null) {
-            insets.getInsets(WindowInsets.Type.systemBars()).bottom
+            // systemBars и tappableElement: на Honor панель с кнопками IME выше обычного навбара
+            maxOf(
+                insets.getInsets(WindowInsets.Type.systemBars()).bottom,
+                insets.getInsets(WindowInsets.Type.tappableElement()).bottom,
+            )
         } else {
             // API < 30 (или инсетов ещё нет): высота навбара из ресурсов
             val id = resources.getIdentifier("navigation_bar_height", "dimen", "android")
@@ -142,6 +146,8 @@ class UzKeyboardService : InputMethodService() {
         super.onStartInputView(info, restarting)
         touchesDown = 0
         renderPending = false
+        // инсеты могли прийти до показа или измениться после него: пересчитываем отступ снизу
+        if (::root.isInitialized) root.requestApplyInsets()
         val cls = (info?.inputType ?: 0) and InputType.TYPE_MASK_CLASS
         mode = if (cls == InputType.TYPE_CLASS_NUMBER || cls == InputType.TYPE_CLASS_PHONE) Mode.SYM1 else Mode.LETTERS
         val order = langOrder()
