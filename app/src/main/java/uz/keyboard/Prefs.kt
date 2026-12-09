@@ -15,6 +15,8 @@ object Prefs {
     const val KEY_LANG_RU = "lang_ru"
     const val KEY_THEME = "theme"
     const val KEY_HEIGHT = "height"
+    const val KEY_CLIPBOARD = "clipboard_history"
+    private const val KEY_CLIP_HISTORY = "clip_history"
 
     const val THEME_AUTO = "auto"
     const val THEME_LIGHT = "light"
@@ -52,6 +54,19 @@ object Prefs {
         HEIGHT_SMALL -> 52
         HEIGHT_LARGE -> 68
         else -> 60
+    }
+
+    /** История буфера обмена (последние 10). По умолчанию ВЫКЛЮЧЕНА: пользователь включает осознанно. */
+    fun clipboardHistory(ctx: Context): Boolean = of(ctx).getBoolean(KEY_CLIPBOARD, false)
+
+    fun loadClipHistory(ctx: Context): ClipHistory = ClipHistory.decode(of(ctx).getString(KEY_CLIP_HISTORY, null))
+
+    fun saveClipHistory(ctx: Context, history: ClipHistory) {
+        of(ctx).edit().putString(KEY_CLIP_HISTORY, history.encode()).apply()
+    }
+
+    fun clearClipHistory(ctx: Context) {
+        of(ctx).edit().remove(KEY_CLIP_HISTORY).apply()
     }
 
     fun set(ctx: Context, key: String, value: Boolean) {

@@ -1,6 +1,7 @@
 package uz.keyboard
 
 import android.annotation.SuppressLint
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.res.Configuration
 import android.view.SoundEffectConstants
@@ -13,6 +14,7 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.text.InputType
+import android.text.TextUtils
 import android.view.Gravity
 import android.view.HapticFeedbackConstants
 import android.view.KeyEvent
@@ -75,6 +77,33 @@ class UzKeyboardService : InputMethodService() {
     private fun langOrder(): List<LayoutId> = Layouts.order(Prefs.langEn(this), Prefs.langRu(this))
 
     // ---------------------------------------------------------------- lifecycle
+
+    private val clipListener = ClipboardManager.OnPrimaryClipChangedListener { onClipChanged() }
+
+    override fun onCreate() {
+        super.onCreate()
+        getSystemService(ClipboardManager::class.java)?.addPrimaryClipChangedListener(clipListener)
+    }
+
+    override fun onDestroy() {
+        getSystemService(ClipboardManager::class.java)?.removePrimaryClipChangedListener(clipListener)
+        super.onDestroy()
+    }
+
+    /** Запоминаем скопированный текст, только если пользователь включил историю; пароли и конфиденциальное не сохраняем. */
+    private fun onClipChanged() {
+        if (!Prefs.clipboardHistory(this)) return
+        val cm = getSystemService(ClipboardManager::class.java) ?: return
+        val clip = cm.primaryClip ?: return
+        if (clip.itemCount == 0) return
+        val sensitive = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+            clip.description?.extras?.getBoolean(ClipHistory.EXTRA_IS_SENSITIVE, false) == true
+        val password = ClipHistory.isPasswordInputType(currentInputEditorInfo?.inputType ?: 0)
+        val text = clip.getItemAt(0).text
+        if (!ClipHistory.shouldStore(sensitive, password, text)) return
+        val history = Prefs.loadClipHistory(this)
+        if (history.add(text)) Prefs.saveClipHistory(this, history)
+    }
 
     override fun onCreateInputView(): View {
         refreshTheme()
@@ -160,7 +189,7 @@ class UzKeyboardService : InputMethodService() {
             orientation = LinearLayout.HORIZONTAL
             layoutParams = LinearLayout.LayoutParams(MATCH_PARENT, dp(46))
         }
-        val icons = listOf(Emoji.RECENT_ICON) + Emoji.CATEGORIES.map { it.icon }
+        val icons = listOf(Emoji.RECENT_ICON) + Emoji.CATEGORIES.map { it.icon } + CLIPBOARD_ICON
         val activeBg = (color(R.color.kb_accent) and 0x00FFFFFF) or 0x55000000
         for ((i, icon) in icons.withIndex()) {
             tabs.addView(TextView(this).apply {
@@ -181,6 +210,84 @@ class UzKeyboardService : InputMethodService() {
         }
         root.addView(tabs)
 
+        if (emojiTab == clipboardTab()) addClipboardPanel() else addEmojiGrid()
+        addEmojiBottomRow()
+    }
+
+    private fun clipboardTab() = Emoji.CATEGORIES.size + 1
+
+    // ---------------------------------------------------------------- clipboard panel
+
+    private fun addClipboardPanel() {
+        val enabled = Prefs.clipboardHistory(this)
+        val passwordField = ClipHistory.isPasswordInputType(currentInputEditorInfo?.inputType ?: 0)
+        val items = if (enabled && !passwordField) Prefs.loadClipHistory(this).items else emptyList()
+        val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val message = when {
+            passwordField -> R.string.clip_password_field
+            !enabled -> R.string.clip_disabled
+            items.isEmpty() -> R.string.clip_empty
+            else -> 0
+        }
+        if (message != 0) {
+            col.addView(TextView(this).apply {
+                text = getString(message)
+                textSize = 14f
+                gravity = Gravity.CENTER
+                setPadding(dp(16), 0, dp(16), 0)
+                setTextColor(color(R.color.kb_hint))
+                layoutParams = LinearLayout.LayoutParams(MATCH_PARENT, dp(EMOJI_GRID_HEIGHT))
+            })
+        } else {
+            col.addView(TextView(this).apply {
+                text = getString(R.string.clip_clear)
+                textSize = 14f
+                gravity = Gravity.END
+                setPadding(dp(12), dp(8), dp(12), dp(8))
+                setTextColor(color(R.color.kb_accent))
+                setOnClickListener {
+                    haptic(this, HapticFeedbackConstants.KEYBOARD_TAP)
+                    Prefs.clearClipHistory(this@UzKeyboardService)
+                    render()
+                }
+            })
+            for (item in items) col.addView(clipRow(item))
+        }
+        root.addView(ScrollView(this).apply {
+            layoutParams = LinearLayout.LayoutParams(MATCH_PARENT, dp(EMOJI_GRID_HEIGHT))
+            isVerticalScrollBarEnabled = false
+            addView(col)
+        })
+    }
+
+    private fun clipRow(item: String) = TextView(this).apply {
+        text = item.replace('\n', ' ').trim()
+        textSize = 15f
+        maxLines = 1
+        ellipsize = TextUtils.TruncateAt.END
+        gravity = Gravity.CENTER_VERTICAL
+        setTextColor(color(R.color.kb_text))
+        setPadding(dp(12), 0, dp(12), 0)
+        layoutParams = LinearLayout.LayoutParams(MATCH_PARENT, dp(44)).apply { setMargins(dp(4), dp(2), dp(4), dp(2)) }
+        background = GradientDrawable().apply {
+            cornerRadius = dp(8).toFloat()
+            setColor(color(R.color.kb_key))
+        }
+        // нажатие вставляет текст, долгое нажатие удаляет запись
+        setOnClickListener {
+            haptic(this, HapticFeedbackConstants.KEYBOARD_TAP)
+            commit(item)
+        }
+        setOnLongClickListener {
+            val h = Prefs.loadClipHistory(this@UzKeyboardService)
+            h.remove(item)
+            Prefs.saveClipHistory(this@UzKeyboardService, h)
+            render()
+            true
+        }
+    }
+
+    private fun addEmojiGrid() {
         // сетка эмодзи
         val items = emojiItems(emojiTab)
         val grid = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
@@ -210,7 +317,9 @@ class UzKeyboardService : InputMethodService() {
             isVerticalScrollBarEnabled = false
             addView(grid)
         })
+    }
 
+    private fun addEmojiBottomRow() {
         // нижний ряд: ABC, пробел, ⌫
         val bottom = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -547,6 +656,7 @@ class UzKeyboardService : InputMethodService() {
         const val EMOJI_GRID_HEIGHT = 192 // dp
         const val EMOJI_COLUMNS = 8
         const val PREF_RECENT = "recent_emoji"
+        const val CLIPBOARD_ICON = "📋"
         const val LOOKBEHIND = 48 // символов слева от курсора для автоконвертации
     }
 }

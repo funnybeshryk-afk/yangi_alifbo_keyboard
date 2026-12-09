@@ -49,6 +49,10 @@ class SettingsActivity : Activity() {
         addSwitch(col, Prefs.KEY_LANG_RU, true, R.string.set_lang_ru, R.string.set_lang_desc)
         addSwitch(col, Prefs.KEY_HAPTIC, true, R.string.set_haptic, R.string.set_haptic_desc)
         addSwitch(col, Prefs.KEY_SOUND, false, R.string.set_sound, R.string.set_sound_desc)
+        // при выключении сохранённая история стирается
+        addSwitch(col, Prefs.KEY_CLIPBOARD, false, R.string.set_clipboard, R.string.set_clipboard_desc) { enabled ->
+            if (!enabled) Prefs.clearClipHistory(this)
+        }
 
         setContentView(ScrollView(this).apply {
             isFillViewport = true
@@ -57,14 +61,24 @@ class SettingsActivity : Activity() {
         })
     }
 
-    private fun addSwitch(parent: LinearLayout, key: String, def: Boolean, title: Int, desc: Int) {
+    private fun addSwitch(
+        parent: LinearLayout,
+        key: String,
+        def: Boolean,
+        title: Int,
+        desc: Int,
+        onChange: ((Boolean) -> Unit)? = null,
+    ) {
         parent.addView(Switch(this).apply {
             text = getString(title)
             textSize = 17f
             setTextColor(fg)
             isChecked = Prefs.of(this@SettingsActivity).getBoolean(key, def)
             setPadding(0, dp(12), 0, dp(2))
-            setOnCheckedChangeListener { _, checked -> Prefs.set(this@SettingsActivity, key, checked) }
+            setOnCheckedChangeListener { _, checked ->
+                Prefs.set(this@SettingsActivity, key, checked)
+                onChange?.invoke(checked)
+            }
             layoutParams = LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT)
         })
         parent.addView(TextView(this).apply {
