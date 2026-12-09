@@ -140,6 +140,8 @@ class UzKeyboardService : InputMethodService() {
 
     override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
         super.onStartInputView(info, restarting)
+        touchesDown = 0
+        renderPending = false
         val cls = (info?.inputType ?: 0) and InputType.TYPE_MASK_CLASS
         mode = if (cls == InputType.TYPE_CLASS_NUMBER || cls == InputType.TYPE_CLASS_PHONE) Mode.SYM1 else Mode.LETTERS
         val order = langOrder()
@@ -150,6 +152,8 @@ class UzKeyboardService : InputMethodService() {
 
     override fun onFinishInputView(finishingInput: Boolean) {
         handler.removeCallbacksAndMessages(null)
+        touchesDown = 0
+        renderPending = false
         super.onFinishInputView(finishingInput)
     }
 
@@ -367,7 +371,25 @@ class UzKeyboardService : InputMethodService() {
         prefs.edit().putString(PREF_RECENT, list.joinToString("|")).apply()
     }
 
-    private fun renderLater() = handler.post { render() }
+    /**
+     * Перерисовка пересоздаёт все клавиши и отменяет касание, которое в этот момент лежит на клавише
+     * (при быстрой печати пальцы перекрываются, и теряется, например, пробел). Поэтому, пока хоть один
+     * палец на клавише, перерисовку откладываем до последнего отпускания.
+     */
+    private fun renderLater() {
+        if (touchesDown > 0) renderPending = true else handler.post { render() }
+    }
+
+    private var touchesDown = 0
+    private var renderPending = false
+
+    private fun touchEnded() {
+        if (touchesDown > 0) touchesDown--
+        if (touchesDown == 0 && renderPending) {
+            renderPending = false
+            handler.post { render() }
+        }
+    }
 
     private fun isFunc(t: KeyType) = t != KeyType.CHAR && t != KeyType.SPACE
 
@@ -390,17 +412,21 @@ class UzKeyboardService : InputMethodService() {
         val lp = LinearLayout.LayoutParams(0, MATCH_PARENT, key.weight)
         if (key.type == KeyType.SPACER) return View(this).apply { layoutParams = lp }
 
-        lp.setMargins(dp(2), dp(3), dp(2), dp(3))
         val func = isFunc(key.type)
         val shiftActive = key.type == KeyType.SHIFT && shift != Shift.OFF
         val textColor = if (shiftActive) Color.WHITE else color(R.color.kb_text)
 
-        val container = FrameLayout(this).apply {
-            layoutParams = lp
+        // Внешний контейнер без отступов принимает касания, включая зазоры между клавишами:
+        // промах на пару миллиметров мимо пробела не теряется. Видимая клавиша лежит внутри с отступами.
+        val container = FrameLayout(this).apply { layoutParams = lp }
+        val visual = FrameLayout(this).apply {
+            layoutParams = FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT).apply { setMargins(dp(2), dp(3), dp(2), dp(3)) }
             background = keyBackground(func, shiftActive)
+            isDuplicateParentStateEnabled = true
         }
+        container.addView(visual)
 
-        container.addView(
+        visual.addView(
             TextView(this).apply {
                 text = displayLabel(key)
                 gravity = Gravity.CENTER
@@ -419,7 +445,7 @@ class UzKeyboardService : InputMethodService() {
         )
 
         key.hint?.let { h ->
-            container.addView(
+            visual.addView(
                 TextView(this).apply {
                     text = h
                     textSize = 10f
@@ -479,6 +505,7 @@ class UzKeyboardService : InputMethodService() {
         v.setOnTouchListener { view, e ->
             when (e.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
+                    touchesDown++
                     view.isPressed = true
                     haptic(view, HapticFeedbackConstants.KEYBOARD_TAP)
                     longFired = false
@@ -509,11 +536,13 @@ class UzKeyboardService : InputMethodService() {
                     handler.removeCallbacks(longPress)
                     handler.removeCallbacks(repeatDelete)
                     if (key.type != KeyType.DEL && !longFired && !swiped) onKey(key)
+                    touchEnded()
                 }
                 MotionEvent.ACTION_CANCEL -> {
                     view.isPressed = false
                     handler.removeCallbacks(longPress)
                     handler.removeCallbacks(repeatDelete)
+                    touchEnded()
                 }
             }
             true
