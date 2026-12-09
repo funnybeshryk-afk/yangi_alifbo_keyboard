@@ -107,6 +107,17 @@ object Layouts {
         )
     }
 
+    /** Раскладка с необязательным цифровым рядом сверху. Цифры на долгое нажатие тогда убираем (они уже на виду). */
+    fun rows(id: LayoutId, numberRow: Boolean): List<List<Key>> {
+        val base = rows(id)
+        if (!numberRow || id !in ORDER) return base
+        val digits = DIGITS.map { it.toString() }
+        val stripped = base.map { row ->
+            row.map { k -> if (k.type == KeyType.CHAR && k.hint in digits) k.copy(hint = null) else k }
+        }
+        return listOf(DIGITS.map { Key(it.toString()) }) + stripped
+    }
+
     /** Подпись на пробеле: только код текущего языка. */
     fun shortTitle(id: LayoutId): String = when (id) {
         LayoutId.UZ -> "UZ"
@@ -117,6 +128,23 @@ object Layouts {
 
     /** Языки по кругу, в порядке переключения. */
     val ORDER = listOf(LayoutId.UZ, LayoutId.EN, LayoutId.RU)
+
+    /** Языки в переключателе по настройкам: узбекский всегда, английский и русский по желанию. */
+    fun order(en: Boolean, ru: Boolean): List<LayoutId> = buildList {
+        add(LayoutId.UZ)
+        if (en) add(LayoutId.EN)
+        if (ru) add(LayoutId.RU)
+    }
+
+    fun next(id: LayoutId, order: List<LayoutId>): LayoutId {
+        val i = order.indexOf(id)
+        return if (i < 0) order.first() else order[(i + 1) % order.size]
+    }
+
+    fun prev(id: LayoutId, order: List<LayoutId>): LayoutId {
+        val i = order.indexOf(id)
+        return if (i < 0) order.first() else order[(i + order.size - 1) % order.size]
+    }
 
     fun next(id: LayoutId): LayoutId = ORDER[(ORDER.indexOf(id) + 1) % ORDER.size]
 

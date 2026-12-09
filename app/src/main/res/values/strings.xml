@@ -30,6 +30,21 @@
     <string name="settings_link">Настройки клавиатуры</string>
     <string name="set_auto_convert">Автозамена на новую латиницу</string>
     <string name="set_auto_convert_desc">В узбекской раскладке sh, ch, o’, g’ превращаются в Ş, Ç, Ö, Ğ. Backspace сразу после замены возвращает набранное.</string>
+    <string name="set_theme">Тема клавиатуры</string>
+    <string name="theme_auto">Как в системе</string>
+    <string name="theme_light">Светлая</string>
+    <string name="theme_dark">Тёмная</string>
+    <string name="set_height">Высота клавиатуры</string>
+    <string name="height_small">Низкая</string>
+    <string name="height_normal">Обычная</string>
+    <string name="height_large">Высокая</string>
+    <string name="set_number_row">Цифровой ряд сверху</string>
+    <string name="set_number_row_desc">Отдельный ряд 1–0 над буквами. Без него цифры вводятся долгим нажатием на букву верхнего ряда.</string>
+    <string name="set_lang_en">Английский в переключателе</string>
+    <string name="set_lang_ru">Русский в переключателе</string>
+    <string name="set_lang_desc">Узбекская раскладка есть всегда. Если выключить все, переключатель языка не нужен.</string>
+    <string name="set_sound">Звук нажатия</string>
+    <string name="set_sound_desc">Системный звук касаний. Работает, если звук касаний включён в настройках телефона.</string>
     <string name="set_haptic">Вибрация</string>
     <string name="set_haptic_desc">Короткий отклик при нажатии клавиш.</string>
 

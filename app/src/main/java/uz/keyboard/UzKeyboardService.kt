@@ -1,6 +1,9 @@
 package uz.keyboard
 
 import android.annotation.SuppressLint
+import android.content.Context
+import android.content.res.Configuration
+import android.view.SoundEffectConstants
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.StateListDrawable
@@ -44,16 +47,40 @@ class UzKeyboardService : InputMethodService() {
     private val emojiCache = HashMap<Int, List<String>>()
     private val prefs by lazy { Prefs.of(this) }
 
+    /** Отклик на нажатие: вибрация и звук по настройкам. */
     private fun haptic(v: View, constant: Int) {
         if (Prefs.haptic(this)) v.performHapticFeedback(constant)
+        if (Prefs.sound(this)) v.playSoundEffect(SoundEffectConstants.CLICK)
     }
+
+    // Тема клавиатуры: auto = как в системе, иначе принудительно светлая/тёмная через конфигурацию ресурсов
+    private var colorCtx: Context = this
+
+    private fun refreshTheme() {
+        val theme = Prefs.theme(this)
+        colorCtx = if (theme == Prefs.THEME_AUTO) {
+            this
+        } else {
+            val cfg = Configuration(resources.configuration)
+            val night = if (theme == Prefs.THEME_DARK) Configuration.UI_MODE_NIGHT_YES else Configuration.UI_MODE_NIGHT_NO
+            cfg.uiMode = (cfg.uiMode and Configuration.UI_MODE_NIGHT_MASK.inv()) or night
+            createConfigurationContext(cfg)
+        }
+    }
+
+    private fun color(id: Int): Int = colorCtx.getColor(id)
+
+    private fun rowHeight(): Int = dp(Prefs.rowHeightDp(this))
+
+    private fun langOrder(): List<LayoutId> = Layouts.order(Prefs.langEn(this), Prefs.langRu(this))
 
     // ---------------------------------------------------------------- lifecycle
 
     override fun onCreateInputView(): View {
+        refreshTheme()
         root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(getColor(R.color.kb_bg))
+            setBackgroundColor(color(R.color.kb_bg))
             setOnApplyWindowInsetsListener { _, insets ->
                 navInset = navBarInset(insets)
                 applyRootPadding()
@@ -86,6 +113,8 @@ class UzKeyboardService : InputMethodService() {
         super.onStartInputView(info, restarting)
         val cls = (info?.inputType ?: 0) and InputType.TYPE_MASK_CLASS
         mode = if (cls == InputType.TYPE_CLASS_NUMBER || cls == InputType.TYPE_CLASS_PHONE) Mode.SYM1 else Mode.LETTERS
+        val order = langOrder()
+        if (letters !in order) letters = order.first()
         shiftState.applyAutoCaps(wantAutoCaps())
         if (::root.isInitialized) render()
     }
@@ -98,6 +127,8 @@ class UzKeyboardService : InputMethodService() {
     // ---------------------------------------------------------------- rendering
 
     private fun render() {
+        refreshTheme()
+        root.setBackgroundColor(color(R.color.kb_bg))
         root.removeAllViews()
         if (mode == Mode.EMOJI) {
             renderEmoji()
@@ -108,11 +139,11 @@ class UzKeyboardService : InputMethodService() {
             Mode.SYM2 -> LayoutId.SYM2
             else -> letters
         }
-        val rows = Layouts.rows(layout)
+        val rows = Layouts.rows(layout, Prefs.numberRow(this) && mode == Mode.LETTERS)
         for ((i, row) in rows.withIndex()) {
             val rowView = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
-                layoutParams = LinearLayout.LayoutParams(MATCH_PARENT, dp(ROW_HEIGHT))
+                layoutParams = LinearLayout.LayoutParams(MATCH_PARENT, rowHeight())
                 // Нижний ряд отодвигаем от краёв экрана, чтобы крайние кнопки были вне зоны наложения иконки IME
                 if (i == rows.lastIndex) setPadding(dp(9), 0, dp(9), 0)
             }
@@ -130,7 +161,7 @@ class UzKeyboardService : InputMethodService() {
             layoutParams = LinearLayout.LayoutParams(MATCH_PARENT, dp(46))
         }
         val icons = listOf(Emoji.RECENT_ICON) + Emoji.CATEGORIES.map { it.icon }
-        val activeBg = (getColor(R.color.kb_accent) and 0x00FFFFFF) or 0x55000000
+        val activeBg = (color(R.color.kb_accent) and 0x00FFFFFF) or 0x55000000
         for ((i, icon) in icons.withIndex()) {
             tabs.addView(TextView(this).apply {
                 text = icon
@@ -158,7 +189,7 @@ class UzKeyboardService : InputMethodService() {
                 text = getString(R.string.emoji_empty)
                 textSize = 14f
                 gravity = Gravity.CENTER
-                setTextColor(getColor(R.color.kb_hint))
+                setTextColor(color(R.color.kb_hint))
                 layoutParams = LinearLayout.LayoutParams(MATCH_PARENT, dp(EMOJI_GRID_HEIGHT))
             })
         }
@@ -183,7 +214,7 @@ class UzKeyboardService : InputMethodService() {
         // нижний ряд: ABC, пробел, ⌫
         val bottom = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
-            layoutParams = LinearLayout.LayoutParams(MATCH_PARENT, dp(ROW_HEIGHT))
+            layoutParams = LinearLayout.LayoutParams(MATCH_PARENT, rowHeight())
             setPadding(dp(9), 0, dp(9), 0)
         }
         for (k in listOf(Key("ABC", KeyType.ABC, 1.5f), Key(" ", KeyType.SPACE, 5f), Key("⌫", KeyType.DEL, 1.5f))) {
@@ -200,7 +231,7 @@ class UzKeyboardService : InputMethodService() {
         background = StateListDrawable().apply {
             addState(intArrayOf(android.R.attr.state_pressed), GradientDrawable().apply {
                 cornerRadius = dp(8).toFloat()
-                setColor(getColor(R.color.kb_key_pressed))
+                setColor(color(R.color.kb_key_pressed))
             })
         }
         setOnClickListener {
@@ -253,7 +284,7 @@ class UzKeyboardService : InputMethodService() {
         lp.setMargins(dp(2), dp(3), dp(2), dp(3))
         val func = isFunc(key.type)
         val shiftActive = key.type == KeyType.SHIFT && shift != Shift.OFF
-        val textColor = if (shiftActive) Color.WHITE else getColor(R.color.kb_text)
+        val textColor = if (shiftActive) Color.WHITE else color(R.color.kb_text)
 
         val container = FrameLayout(this).apply {
             layoutParams = lp
@@ -267,7 +298,7 @@ class UzKeyboardService : InputMethodService() {
                 setTextColor(textColor)
                 if (key.type == KeyType.SPACE) {
                     maxLines = 1
-                    setTextColor(getColor(R.color.kb_hint))
+                    setTextColor(color(R.color.kb_hint))
                 }
                 textSize = when (key.type) {
                     KeyType.CHAR, KeyType.SHIFT, KeyType.DEL, KeyType.EMOJI -> 25f
@@ -283,7 +314,7 @@ class UzKeyboardService : InputMethodService() {
                 TextView(this).apply {
                     text = h
                     textSize = 10f
-                    setTextColor(getColor(R.color.kb_hint))
+                    setTextColor(color(R.color.kb_hint))
                     layoutParams = FrameLayout.LayoutParams(
                         FrameLayout.LayoutParams.WRAP_CONTENT,
                         FrameLayout.LayoutParams.WRAP_CONTENT,
@@ -303,11 +334,11 @@ class UzKeyboardService : InputMethodService() {
             setColor(color)
         }
         val normal = when {
-            accent -> getColor(R.color.kb_accent)
-            func -> getColor(R.color.kb_func)
-            else -> getColor(R.color.kb_key)
+            accent -> color(R.color.kb_accent)
+            func -> color(R.color.kb_func)
+            else -> color(R.color.kb_key)
         }
-        val pressed = if (func) getColor(R.color.kb_func_pressed) else getColor(R.color.kb_key_pressed)
+        val pressed = if (func) color(R.color.kb_func_pressed) else color(R.color.kb_key_pressed)
         return StateListDrawable().apply {
             addState(intArrayOf(android.R.attr.state_pressed), shape(pressed))
             addState(intArrayOf(), shape(normal))
@@ -358,7 +389,8 @@ class UzKeyboardService : InputMethodService() {
                     if (kotlin.math.abs(dx) >= swipeThreshold) {
                         swiped = true
                         view.isPressed = false
-                        letters = if (dx > 0) Layouts.next(letters) else Layouts.prev(letters)
+                        val order = langOrder()
+                        letters = if (dx > 0) Layouts.next(letters, order) else Layouts.prev(letters, order)
                         haptic(view, HapticFeedbackConstants.CLOCK_TICK)
                         renderLater()
                     }
@@ -401,7 +433,7 @@ class UzKeyboardService : InputMethodService() {
                 refreshAutoCaps()
             }
             KeyType.LANG -> {
-                letters = Layouts.next(letters)
+                letters = Layouts.next(letters, langOrder())
                 renderLater()
             }
             KeyType.SYMBOLS -> {
@@ -512,7 +544,6 @@ class UzKeyboardService : InputMethodService() {
     private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
 
     private companion object {
-        const val ROW_HEIGHT = 60 // dp
         const val EMOJI_GRID_HEIGHT = 192 // dp
         const val EMOJI_COLUMNS = 8
         const val PREF_RECENT = "recent_emoji"
