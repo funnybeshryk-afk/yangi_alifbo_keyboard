@@ -11,7 +11,7 @@
    ```
    powershell -ExecutionPolicy Bypass -File tools/verify_release.ps1
    ```
-   Скрипт соберёт AAB с тестами и lint, и проверит: подпись, package `uz.yangialifbo.keyboard`, versionCode, targetSdk ≥ 36, отсутствие разрешений, размер. В конце должно быть `OK: AAB is ready to upload to Play.`
+   Скрипт соберёт AAB с тестами и lint, и проверит: подпись, package `uz.yangialifbo.keyboardapp`, versionCode, targetSdk ≥ 36, отсутствие разрешений, размер. В конце должно быть `OK: AAB is ready to upload to Play.`
 4. Файл: `app/build/outputs/bundle/release/app-release.aab`.
 
 Перед загрузкой AAB дважды проверь: политика конфиденциальности опубликована по публичному адресу и этот URL вписан в Play Console (App content → Privacy policy).

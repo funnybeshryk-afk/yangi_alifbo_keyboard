@@ -8,7 +8,7 @@ param(
     [switch]$SkipBuild,
     [switch]$AllowUnsigned,
     [string]$Aab = 'app/build/outputs/bundle/release/app-release.aab',
-    [string]$ExpectedPackage = 'uz.yangialifbo.keyboard'
+    [string]$ExpectedPackage = 'uz.yangialifbo.keyboardapp'
 )
 $ErrorActionPreference = 'Stop'
 
