@@ -44,6 +44,12 @@ class SuggesterTest {
         assertEquals(r.distinct(), r)
     }
 
+    @Test fun fromTsvSkipsBrokenLines() {
+        val d = Suggester.fromTsv(sequenceOf("kitob\t50", "bad line", "\t5", "kim\tabc", "kino\t20"))
+        assertEquals(2, d.size)
+        assertEquals(listOf("kitob", "kino"), d.suggest("ki"))
+    }
+
     @Test fun withinOneRules() {
         assertTrue(Suggester.withinOne("kitob", "kitob"))
         assertTrue(Suggester.withinOne("kitob", "kitab"))

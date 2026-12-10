@@ -69,6 +69,20 @@ class Suggester(words: List<String>, counts: List<Int>) {
     }
 
     companion object {
+        /** Словарь из строк «слово<TAB>частота»; битые строки пропускаются. */
+        fun fromTsv(lines: Sequence<String>): Suggester {
+            val words = ArrayList<String>()
+            val counts = ArrayList<Int>()
+            for (line in lines) {
+                val tab = line.indexOf('\t')
+                if (tab <= 0) continue
+                val n = line.substring(tab + 1).trim().toIntOrNull() ?: continue
+                words.add(line.substring(0, tab))
+                counts.add(n)
+            }
+            return Suggester(words, counts)
+        }
+
         /** Слово из личного словаря поднимается выше словарных с похожей частотой. */
         const val USER_BOOST = 1000
 

@@ -16,6 +16,7 @@ object Prefs {
     const val KEY_THEME = "theme"
     const val KEY_HEIGHT = "height"
     const val KEY_CLIPBOARD = "clipboard_history"
+    const val KEY_SUGGESTIONS = "suggestions"
     private const val KEY_CLIP_HISTORY = "clip_history"
 
     const val THEME_AUTO = "auto"
@@ -55,6 +56,9 @@ object Prefs {
         HEIGHT_LARGE -> 68
         else -> 60
     }
+
+    /** Полоса подсказок слов в узбекской раскладке. Словарь встроен, всё считается на устройстве. По умолчанию включена. */
+    fun suggestions(ctx: Context): Boolean = of(ctx).getBoolean(KEY_SUGGESTIONS, true)
 
     /** История буфера обмена (последние 10). По умолчанию ВЫКЛЮЧЕНА: пользователь включает осознанно. */
     fun clipboardHistory(ctx: Context): Boolean = of(ctx).getBoolean(KEY_CLIPBOARD, false)

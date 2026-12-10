@@ -23,6 +23,11 @@ NIMALAR BOR
 • Shift va Caps Lock, gap boşida avtomatik katta harf
 • Tizim mavzusiga mos yoruğ va qoronği mavzu
 • Öçiriş tugmasini uşlab turiş ketma-ket öçiradi
+• Avtomatik almaştiriş: eski yozuvda yozilgan sh, ch, oʻ, gʻ yangi harflarga (Ş, Ç, Ö, Ğ) almaşadi; Backspace bekor qiladi
+• Söz takliflari özbek klaviaturasida (öçirib qöyiş mumkin)
+• Belgilangan matnni yangi lotin alifbosiga özgartiriş: eski lotin va kirill yozuvidan, matn menyusida
+• Ixtiyoriy bufer almaşinuvi tarixi (dastlab öçirilgan)
+• Sozlamalar: mavzu, klaviatura balandligi, raqamlar qatori, titraş, tovuş, tillar
 
 MAXFIYLIK
 • Butunlay oflayn: ilovada Internet ruxsati yöq

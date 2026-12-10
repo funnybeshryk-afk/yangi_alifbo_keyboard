@@ -21,7 +21,7 @@ android {
 
     defaultConfig {
         // Финальный, после публикации в Google Play не меняется. namespace (uz.keyboard) от него не зависит.
-        applicationId = "uz.yangialifbo.keyboard"
+        applicationId = "uz.yangialifbo.keyboardapp"
         minSdk = 24
         targetSdk = 36
         versionCode = (project.property("APP_VERSION_CODE") as String).toInt()

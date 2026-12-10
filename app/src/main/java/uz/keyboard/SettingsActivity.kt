@@ -44,6 +44,7 @@ class SettingsActivity : Activity() {
             listOf(Prefs.HEIGHT_SMALL to R.string.height_small, Prefs.HEIGHT_NORMAL to R.string.height_normal, Prefs.HEIGHT_LARGE to R.string.height_large),
         )
         addSwitch(col, Prefs.KEY_AUTO_CONVERT, true, R.string.set_auto_convert, R.string.set_auto_convert_desc)
+        addSwitch(col, Prefs.KEY_SUGGESTIONS, true, R.string.set_suggestions, R.string.set_suggestions_desc)
         addSwitch(col, Prefs.KEY_NUMBER_ROW, false, R.string.set_number_row, R.string.set_number_row_desc)
         addSwitch(col, Prefs.KEY_LANG_EN, true, R.string.set_lang_en, R.string.set_lang_desc)
         addSwitch(col, Prefs.KEY_LANG_RU, true, R.string.set_lang_ru, R.string.set_lang_desc)

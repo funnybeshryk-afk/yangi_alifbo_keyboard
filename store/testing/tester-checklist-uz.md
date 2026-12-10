@@ -14,6 +14,17 @@ Kunlar böyiça belgilang: `1-kun [ ] 2 [ ] 3 [ ] 4 [ ] 5 [ ] 6 [ ] 7 [ ] 8 [ ] 
 - [ ] Katta harflar (Shift): bir marta bosiş va ikki marta bosiş (Caps Lock)
 - [ ] Gap boşida avtomatik katta harf
 
+**Söz takliflari (özbek klaviaturasi)**
+- [ ] Sözning boşini yozaman (masalan, `kit`): tugmalar ustida variantlar çiqadi
+- [ ] Variantni bossam, söz almaşadi va probel qöyiladi
+- [ ] Xato yozilgan söz (masalan, `bilen`) variantlardan biri bilan tuzatiladi
+- [ ] Parol va e-mail maydonlarida takliflar qatori yöq
+- [ ] Sozlamalar → «Подсказки слов» qatorni öçiradi
+- [ ] Takliflarda uçragan ğalati yoki xato sözlarni yozib qöying (luğatni tozalaş uçun kerak)
+
+**Probel va tez yozuv**
+- [ ] Tez yozganda probellar yöqolmaydi, sözlar qöşilib ketmaydi
+
 **Tillar va almaştiriş**
 - [ ] Probelni suriş tilni almaştiradi
 - [ ] 🌐 tugmasi: qisqa bosiş tilni almaştiradi; uzoq bosiş klaviatura tanlaşni oçadi

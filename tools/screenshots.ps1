@@ -7,7 +7,7 @@
 # The screen is temporarily set to 1080x2100 (Play: aspect ratio at most 2:1) and reset at the end.
 param(
     [string]$Apk = 'app/build/outputs/apk/debug/app-debug.apk',
-    [string]$Package = 'uz.yangialifbo.keyboard'
+    [string]$Package = 'uz.yangialifbo.keyboardapp'
 )
 Add-Type -AssemblyName System.Drawing
 $ErrorActionPreference = 'Stop'
