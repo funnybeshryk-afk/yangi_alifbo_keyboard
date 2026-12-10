@@ -3,7 +3,9 @@
 Условие Google для **личных** аккаунтов (создан после 13.11.2023): закрытый тест минимум с **12 тестерами**, которые **непрерывно** участвуют **14 дней**, затем заявка на production. Источник: [Play Console Help](https://support.google.com/googleplay/android-developer/answer/14151465). Для организационных аккаунтов правило, по данным вторичных источников, не действует, но я это не проверял.
 
 ## 0. Перед загрузкой
-1. Создай keystore и `keystore.properties` (README, раздел «Подпись релиза»). Сохрани `.jks` и пароли минимум в двух местах.
+Версия для теста: **0.2.0 (versionCode 1)**. В неё входят подсказки слов с **временным словарём** (10 тыс. слов, не проверен носителем). Для закрытого теста это допустимо, для production нет: сначала словарь проверить (`docs/DATA_SOURCES.md`). Просьба к тестерам записывать странные подсказки (пункт есть в чеклисте).
+
+1. Keystore и `keystore.properties` созданы (README, раздел «Подпись релиза»). `.jks` и пароли должны лежать минимум в двух местах: потеря ключа загрузки означает обращение в поддержку Google.
 2. (По желанию) задай `FEEDBACK_URL` в `gradle.properties`: ссылка на Google-форму или Telegram-бота, только `https://`. Пусто = кнопки «Обратная связь» в приложении нет.
 3. Собери и проверь AAB:
    ```
@@ -11,6 +13,10 @@
    ```
    Скрипт соберёт AAB с тестами и lint, и проверит: подпись, package `uz.yangialifbo.keyboard`, versionCode, targetSdk ≥ 36, отсутствие разрешений, размер. В конце должно быть `OK: AAB is ready to upload to Play.`
 4. Файл: `app/build/outputs/bundle/release/app-release.aab`.
+
+Перед загрузкой AAB дважды проверь: политика конфиденциальности опубликована по публичному адресу и этот URL вписан в Play Console (App content → Privacy policy).
+
+Политика публикуется через GitHub Pages из `docs/index.html` (ветка `main`, папка `/docs`). Это копия шаблона `store/privacy-policy/index.html` с подставленными именем и контактом. Правь шаблон в `store/`, затем пересоздай копию: замени `{{DEVELOPER_NAME}}` и `{{CONTACT_EMAIL}}` и сохрани в `docs/index.html`. Адрес: `https://funnybeshryk-afk.github.io/yangi_alifbo_keyboard/` (заработает после включения Pages: Settings → Pages → Deploy from a branch → `main` → `/docs`).
 
 ## 1. Внутреннее тестирование (быстро, до 100 человек, без ревью)
 1. Play Console → приложение → Testing → **Internal testing** → Create new release.
