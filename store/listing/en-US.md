@@ -23,6 +23,11 @@ WHAT YOU GET
 • Shift and Caps Lock, automatic capital letter at the start of a sentence
 • Light and dark theme that follows your system
 • Backspace that repeats while you hold it
+• Auto-convert: type sh, ch, o' or g' and they become Ş, Ç, Ö, Ğ (Backspace undoes it)
+• Word suggestions in the Uzbek layout (can be turned off)
+• Text converter in the selection menu: old Latin or Cyrillic to the new Latin alphabet
+• Optional clipboard history (off by default)
+• Settings: theme, keyboard height, number row, vibration, sound, languages
 
 PRIVACY
 • Works fully offline: the app has no Internet permission
