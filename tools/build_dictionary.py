@@ -8,8 +8,8 @@
   report.txt       статистика и что отброшено
 
 Правила oldToNew повторяют TextConverter.oldToNew (Kotlin): sh->ş, ch->ç, o'->ö, g'->ğ,
-апостроф между буквами -> ʼ. Отличие от Kotlin: shh/chh читается как s+h (mashhur), а не ş+h.
-Таблица исключений (UzAutoConvert.EXCEPTIONS) пока пуста. Такие слова помечаются в review.csv как "?".
+апостроф между буквами -> ʼ. Слово mashhur по подтверждению носителя пишется maşhur (sh + h), как и даёт правило.
+Таблица исключений (UzAutoConvert.EXCEPTIONS) пока пуста. Слова с shh/chh помечаются в review.csv как "?".
 """
 import collections
 import csv
@@ -29,7 +29,7 @@ def old_to_new(w: str) -> str:
     while i < len(w):
         c = w[i]
         n = w[i + 1] if i + 1 < len(w) else ""
-        if n and c == "s" and n == "h" and w[i + 2:i + 3] != "h":   # mashhur: s + h, не ş
+        if n and c == "s" and n == "h":
             out.append("ş"); i += 2; continue
         if n and c == "c" and n == "h":
             out.append("ç"); i += 2; continue
@@ -46,7 +46,7 @@ def old_to_new(w: str) -> str:
 
 
 def suspicious(old: str) -> bool:
-    # sh/ch перед ещё одной h (mashhur): правило s+h применено, носитель должен подтвердить
+    # sh/ch перед ещё одной h (mashhur -> maşhur): подтверждено носителем для mashhur, остальное проверить
     return bool(re.search(r"[sc]hh", old))
 
 
