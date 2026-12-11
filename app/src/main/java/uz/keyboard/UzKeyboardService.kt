@@ -147,6 +147,7 @@ class UzKeyboardService : InputMethodService() {
         touchesDown = 0
         renderPending = false
         suggestionsAllowed = WordAtCursor.suggestionsAllowed(info?.inputType ?: 0)
+        personal = null // настройки могли стереть словарь: перечитать
         // инсеты могли прийти до показа или измениться после него: пересчитываем отступ снизу
         if (::root.isInitialized) root.requestApplyInsets()
         val cls = (info?.inputType ?: 0) and InputType.TYPE_MASK_CLASS
@@ -207,6 +208,27 @@ class UzKeyboardService : InputMethodService() {
     private fun stripVisible() =
         mode == Mode.LETTERS && letters == LayoutId.UZ && suggestionsAllowed && Prefs.suggestions(this)
 
+    private var personal: PersonalWords? = null
+
+    private fun personalWords(): PersonalWords? {
+        if (!Prefs.personalWords(this)) return null
+        return personal ?: Prefs.loadPersonalWords(this).also { personal = it }
+    }
+
+    /**
+     * Конец слова (пробел, Enter, знак): если слова нет во встроенном словаре, учитываем его в личном.
+     * Только узбекская раскладка и поля, где подсказки разрешены (не пароли, не почта, не адреса).
+     */
+    private fun learnWordBeforeCursor() {
+        if (letters != LayoutId.UZ || !suggestionsAllowed) return
+        val p = personalWords() ?: return
+        val s = suggester ?: return
+        val before = currentInputConnection?.getTextBeforeCursor(LOOKBEHIND, 0) ?: return
+        val word = WordAtCursor.current(before)
+        if (word.isEmpty() || s.contains(word)) return
+        if (p.learn(word)) Prefs.savePersonalWords(this, p)
+    }
+
     /** Словарь читаем один раз в фоне; при ошибке чтения подсказки просто не показываются. */
     private fun loadSuggester() {
         if (suggester != null || suggesterLoading) return
@@ -256,7 +278,7 @@ class UzKeyboardService : InputMethodService() {
         val before = currentInputConnection?.getTextBeforeCursor(LOOKBEHIND, 0)
         val word = if (before == null) "" else WordAtCursor.current(before)
         val s = suggester
-        shownSuggestions = if (s == null || word.isEmpty()) emptyList() else s.suggest(word)
+        shownSuggestions = if (s == null || word.isEmpty()) emptyList() else s.suggest(word, extra = personalWords()?.suggestable() ?: emptyMap())
         for ((i, tv) in suggestViews.withIndex()) tv.text = shownSuggestions.getOrNull(i) ?: ""
     }
 
@@ -652,6 +674,9 @@ class UzKeyboardService : InputMethodService() {
 
     private fun onKey(key: Key) {
         lastConversion = null
+        if (key.type == KeyType.SPACE || key.type == KeyType.ENTER ||
+            (key.type == KeyType.CHAR && !WordAtCursor.isWordChar(charText(key).firstOrNull() ?: 'a'))
+        ) learnWordBeforeCursor()
         when (key.type) {
             KeyType.CHAR -> {
                 typeChar(charText(key))

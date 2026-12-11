@@ -17,6 +17,8 @@ object Prefs {
     const val KEY_HEIGHT = "height"
     const val KEY_CLIPBOARD = "clipboard_history"
     const val KEY_SUGGESTIONS = "suggestions"
+    const val KEY_PERSONAL_WORDS = "personal_words"
+    private const val KEY_PERSONAL_DATA = "personal_words_data"
     private const val KEY_CLIP_HISTORY = "clip_history"
 
     const val THEME_AUTO = "auto"
@@ -59,6 +61,19 @@ object Prefs {
 
     /** Полоса подсказок слов в узбекской раскладке. Словарь встроен, всё считается на устройстве. По умолчанию включена. */
     fun suggestions(ctx: Context): Boolean = of(ctx).getBoolean(KEY_SUGGESTIONS, true)
+
+    /** Личный словарь: запоминать новые слова пользователя. По умолчанию ВЫКЛЮЧЕН: включается осознанно. */
+    fun personalWords(ctx: Context): Boolean = of(ctx).getBoolean(KEY_PERSONAL_WORDS, false)
+
+    fun loadPersonalWords(ctx: Context): PersonalWords = PersonalWords.decode(of(ctx).getString(KEY_PERSONAL_DATA, null))
+
+    fun savePersonalWords(ctx: Context, words: PersonalWords) {
+        of(ctx).edit().putString(KEY_PERSONAL_DATA, words.encode()).apply()
+    }
+
+    fun clearPersonalWords(ctx: Context) {
+        of(ctx).edit().remove(KEY_PERSONAL_DATA).apply()
+    }
 
     /** История буфера обмена (последние 10). По умолчанию ВЫКЛЮЧЕНА: пользователь включает осознанно. */
     fun clipboardHistory(ctx: Context): Boolean = of(ctx).getBoolean(KEY_CLIPBOARD, false)

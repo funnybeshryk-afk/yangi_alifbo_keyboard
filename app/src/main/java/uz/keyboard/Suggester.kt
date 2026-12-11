@@ -21,6 +21,13 @@ class Suggester(words: List<String>, counts: List<Int>) {
 
     val size: Int get() = sorted.size
 
+    /** true, если слово (в нижнем регистре) есть во встроенном словаре. */
+    fun contains(word: String): Boolean {
+        val key = word.lowercase()
+        val i = lowerBound(key)
+        return i < sorted.size && sorted[i] == key
+    }
+
     /** До [limit] подсказок для набираемого слова [typed]; пустой список для пустого ввода. */
     fun suggest(typed: String, limit: Int = 3, extra: Map<String, Int> = emptyMap()): List<String> {
         if (typed.isEmpty() || limit <= 0) return emptyList()

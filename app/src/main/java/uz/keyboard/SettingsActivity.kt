@@ -8,6 +8,7 @@ import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.widget.LinearLayout
 import android.widget.ScrollView
+import android.widget.Toast
 import android.widget.Switch
 import android.widget.TextView
 
@@ -45,6 +46,20 @@ class SettingsActivity : Activity() {
         )
         addSwitch(col, Prefs.KEY_AUTO_CONVERT, true, R.string.set_auto_convert, R.string.set_auto_convert_desc)
         addSwitch(col, Prefs.KEY_SUGGESTIONS, true, R.string.set_suggestions, R.string.set_suggestions_desc)
+        // при выключении личный словарь стирается
+        addSwitch(col, Prefs.KEY_PERSONAL_WORDS, false, R.string.set_personal, R.string.set_personal_desc) { enabled ->
+            if (!enabled) Prefs.clearPersonalWords(this)
+        }
+        col.addView(TextView(this).apply {
+            text = getString(R.string.personal_clear)
+            textSize = 15f
+            setTextColor(getColor(R.color.kb_accent))
+            setPadding(0, 0, 0, dp(12))
+            setOnClickListener {
+                Prefs.clearPersonalWords(this@SettingsActivity)
+                Toast.makeText(this@SettingsActivity, R.string.personal_cleared, Toast.LENGTH_SHORT).show()
+            }
+        })
         addSwitch(col, Prefs.KEY_NUMBER_ROW, false, R.string.set_number_row, R.string.set_number_row_desc)
         addSwitch(col, Prefs.KEY_LANG_EN, true, R.string.set_lang_en, R.string.set_lang_desc)
         addSwitch(col, Prefs.KEY_LANG_RU, true, R.string.set_lang_ru, R.string.set_lang_desc)
